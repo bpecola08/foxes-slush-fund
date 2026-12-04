@@ -19,14 +19,14 @@ const db = require('./_lib/db');
 const logic = require('../lib/logic');
 
 module.exports = handler(async (body) => {
-  const { familyId, buyer, bettor, picks, mode, payLater, paidCash } = body || {};
+  const { familyId, buyer, bettor, picks, mode, payLater, paidCash, reshuffle } = body || {};
   if (!familyId || typeof picks !== 'object' || picks === null) {
     const { ApiError } = require('./_lib/db');
     throw new ApiError(400, 'invalid_argument', 'familyId and picks are required');
   }
   if (paidCash) await db.requireOrganizer(body);
   const ticket = await db.withState((state) => {
-    const t = logic.buyTicket(state, { familyId, buyer, bettor, picks, mode, payLater, paidCash: Boolean(paidCash) });
+    const t = logic.buyTicket(state, { familyId, buyer, bettor, picks, mode, payLater, paidCash: Boolean(paidCash), reshuffle: Boolean(reshuffle) });
     return { result: t };
   });
   return { ticket };

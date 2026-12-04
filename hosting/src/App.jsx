@@ -1662,7 +1662,7 @@ function OrganizerEntry({ game, wallets, log, flash, fail, onBack }) {
     }
     setBusy(true);
     try {
-      const { ticket } = (await api.buyTicket(wallet.familyId, bettor, picks, effectiveMode, payLater, paidCash)).data;
+      const { ticket } = (await api.buyTicket(wallet.familyId, bettor, picks, effectiveMode, payLater, paidCash, effectiveMode === 'virtual')).data;
       setLastTicket(ticket);
       setSelected({ firstGoal: null, firstPenalty: null, playmaker: null });
       flash(paidCash

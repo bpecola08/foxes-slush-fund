@@ -49,10 +49,10 @@ export const api = {
   initApp: () => post('initApp', withPassword()),
   deposit: (familyId, amountCents) =>
     post('deposit', withPassword({ familyId, amountCents })),
-  buyTicket: (familyId, bettor, picks, mode, payLater, paidCash) =>
+  buyTicket: (familyId, bettor, picks, mode, payLater, paidCash, reshuffle) =>
     paidCash
-      ? post('buyTicket', withPassword({ familyId, bettor, picks, mode, payLater, paidCash }))
-      : post('buyTicket', { familyId, bettor, picks, mode, payLater }),
+      ? post('buyTicket', withPassword({ familyId, bettor, picks, mode, payLater, paidCash, reshuffle }))
+      : post('buyTicket', { familyId, bettor, picks, mode, payLater, reshuffle }),
   setGameInfo: (gameDate, opponent) =>
     post('game', withPassword({ action: 'setInfo', gameDate, opponent })),
   setCarryover: (category, amountCents) =>
