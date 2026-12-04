@@ -160,35 +160,7 @@ function PayoutBadge({ disposition }) {
   return <span className="badge unmarked">Not paid yet</span>;
 }
 
-// Virtual-draw reveal: cycles player numbers like a slot machine, then
-// lands on the player the server actually drew. The draw is already final
-// when this runs — the animation only unveils it.
-function RevealPick({ pick, delay, suffix }) {
-  const [shown, setShown] = useState(() => ROSTER[Math.floor(Math.random() * ROSTER.length)]);
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    const spin = setInterval(() => {
-      setShown(ROSTER[Math.floor(Math.random() * ROSTER.length)]);
-    }, 70);
-    const stop = setTimeout(() => {
-      clearInterval(spin);
-      setSettled(true);
-      try { if (navigator.vibrate) navigator.vibrate(40); } catch { /* no vibrate — fine */ }
-    }, delay);
-    return () => { clearInterval(spin); clearTimeout(stop); };
-  }, [delay]);
-  if (settled) {
-    return (
-      <>
-        <span className="reveal-pop">#{pick.number} {pick.name}</span>
-        {suffix}
-      </>
-    );
-  }
-  return <span className="reveal-spin">#{shown.number} {shown.name}</span>;
-}
-
-function TicketCard({ ticket, game, showPayouts, onPayout, odds, reveal }) {
+function TicketCard({ ticket, game, showPayouts, onPayout, odds }) {
   const winnersFor = (cat) => {
     const res = game?.resolutions?.[cat];
     if (!res) return null;
@@ -227,15 +199,11 @@ function TicketCard({ ticket, game, showPayouts, onPayout, odds, reveal }) {
           return (
             <div key={key} className={`pick ${isWinner ? 'winner' : ''}`}>
               <span className="muted">{label}:</span>{' '}
-              {reveal && pick ? (
-                <RevealPick pick={pick} delay={900 + i * 700} suffix={oddsSuffix} />
-              ) : (
-                <>
-                  {pick ? `#${pick.number} ${pick.name}` : '—'}
-                  {isWinner && <span className="win-star"> ★ Winner</span>}
-                  {oddsSuffix}
-                </>
-              )}
+              <>
+                {pick ? `#${pick.number} ${pick.name}` : '—'}
+                {isWinner && <span className="win-star"> ★ Winner</span>}
+                {oddsSuffix}
+              </>
             </div>
           );
         })}
@@ -1635,7 +1603,6 @@ function OrganizerEntry({ game, wallets, log, flash, fail, onBack }) {
   const [mode, setMode] = useState('physical'); // Brandon's main case: the real chips a parent pulled
   const [busy, setBusy] = useState(false);
   const [lastTicket, setLastTicket] = useState(null);
-  const [revealId, setRevealId] = useState(null);
 
   const drawMode = game?.drawMode || 'mixed';
   const effectiveMode = drawMode === 'mixed' ? mode : drawMode;
@@ -1667,7 +1634,6 @@ function OrganizerEntry({ game, wallets, log, flash, fail, onBack }) {
     setWallet(w);
     setOtherName('');
     setLastTicket(null);
-    setRevealId(null);
     setSelected({ firstGoal: null, firstPenalty: null, playmaker: null });
     // A one-person family bets as that person automatically.
     const m = familyMembers(w);
@@ -1677,7 +1643,6 @@ function OrganizerEntry({ game, wallets, log, flash, fail, onBack }) {
   const pickBettor = (name) => {
     setBettor(name);
     setLastTicket(null);
-    setRevealId(null);
     setSelected({ firstGoal: null, firstPenalty: null, playmaker: null });
   };
 
@@ -1699,12 +1664,6 @@ function OrganizerEntry({ game, wallets, log, flash, fail, onBack }) {
     try {
       const { ticket } = (await api.buyTicket(wallet.familyId, bettor, picks, effectiveMode, payLater, paidCash)).data;
       setLastTicket(ticket);
-      if (effectiveMode === 'virtual') {
-        setRevealId(ticket.id);
-        setTimeout(() => setRevealId(null), 4000);
-      } else {
-        setRevealId(null);
-      }
       setSelected({ firstGoal: null, firstPenalty: null, playmaker: null });
       flash(paidCash
         ? `Play entered for ${bettor} — $${(ticket.paidCents / 100).toFixed(2)} paid in cash.`
@@ -1776,7 +1735,7 @@ function OrganizerEntry({ game, wallets, log, flash, fail, onBack }) {
       ) : myTicket || lastTicket ? (
         <div>
           <h3>{bettor}&apos;s play</h3>
-          <TicketCard ticket={myTicket || lastTicket} game={game} showPayouts={false} odds={odds} reveal={revealId !== null && (myTicket || lastTicket)?.id === revealId} />
+          <TicketCard ticket={myTicket || lastTicket} game={game} showPayouts={false} odds={odds} />
           <p className="muted small">One play per person per game — tap another name above to enter a play for someone else in this family.</p>
         </div>
       ) : (
@@ -1907,7 +1866,6 @@ function ParentPortal({ game, wallets, log, flash, fail }) {
   const [selected, setSelected] = useState({ firstGoal: null, firstPenalty: null, playmaker: null });
   const [busy, setBusy] = useState(false);
   const [lastTicket, setLastTicket] = useState(null);
-  const [revealId, setRevealId] = useState(null);
   const [bettor, setBettor] = useState('');
   const [otherName, setOtherName] = useState('');
   const [mode, setMode] = useState('virtual'); // 'virtual' (app draws) | 'physical' (real chip from the bag)
@@ -1937,7 +1895,6 @@ function ParentPortal({ game, wallets, log, flash, fail }) {
     setBettor(name);
     setSelected({ firstGoal: null, firstPenalty: null, playmaker: null });
     setLastTicket(null);
-    setRevealId(null);
   };
 
   // Switching draw method clears the picks — a virtual card position is not
@@ -1983,14 +1940,6 @@ function ParentPortal({ game, wallets, log, flash, fail }) {
     try {
       const { ticket } = (await api.buyTicket(wallet.familyId, bettor, picks, effectiveMode, payLater)).data;
       setLastTicket(ticket);
-      // Virtual draws get the slot-machine reveal on the play card; real-chip
-      // picks were chosen by the parent, so they show as-is.
-      if (effectiveMode === 'virtual') {
-        setRevealId(ticket.id);
-        setTimeout(() => setRevealId(null), 4000);
-      } else {
-        setRevealId(null);
-      }
       setSelected({ firstGoal: null, firstPenalty: null, playmaker: null });
       flash(payLater
         ? `Play bought for ${bettor} — $${(ticket.paidCents / 100).toFixed(2)} on Play now pay later. Good luck!`
@@ -2063,7 +2012,7 @@ function ParentPortal({ game, wallets, log, flash, fail }) {
         <div>
           <h3>Your family&apos;s plays</h3>
           {familyPlays.map((t) => (
-            <TicketCard key={t.id} ticket={t} game={game} showPayouts={false} odds={odds} reveal={revealId !== null && t.id === revealId} />
+            <TicketCard key={t.id} ticket={t} game={game} showPayouts={false} odds={odds} />
           ))}
         </div>
       )}
